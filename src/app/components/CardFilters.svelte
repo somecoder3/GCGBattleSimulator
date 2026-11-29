@@ -3,6 +3,7 @@
   // ordering, colours and quick filters in the bar, all sections in the "Filter" panel. Every section can be
   // reset, locked (kept by "Alles zurücksetzen" and after a reload) and shown in the bar or not.
   import { onMount, untrack } from "svelte";
+  import type { VariantMode } from "../../data/arts";
   import { COLORS, type CardDef } from "../../data/types";
   import {
     DEFAULT_QUICK,
@@ -62,6 +63,7 @@
     }
   }
 
+  const variants = $derived(filter.variants ?? "none");
   let prefs = $state<Prefs>(readPrefs());
   let panel = $state(false);
   let help = $state(false);
@@ -131,6 +133,7 @@
     for (const k of prefs.locks) if (filter.selection[k]) kept[k] = filter.selection[k];
     filter.selection = kept;
     filter.query = "";
+    filter.variants = "none";
     picks = {};
   }
 
@@ -382,6 +385,18 @@
         ></button>
       {/each}
     </div>
+    <select
+      class="variants"
+      class:on={variants !== "none"}
+      aria-label="Varianten (andere Drucke)"
+      title="Varianten sind andere Drucke derselben Karte"
+      value={variants}
+      onchange={(e) => (filter.variants = e.currentTarget.value as VariantMode)}
+    >
+      <option value="none">Ohne Varianten</option>
+      <option value="with">Mit Varianten</option>
+      <option value="only">Nur Varianten</option>
+    </select>
     <span class="count">{count} Karten</span>
   </div>
 
@@ -429,7 +444,7 @@
           {/if}
         </div>
       {/each}
-      {#if active.length || filter.query}
+      {#if active.length || filter.query || variants !== "none"}
         <button class="link" onclick={resetAll}>Alles zurücksetzen</button>
       {/if}
     </div>
@@ -528,6 +543,9 @@
     background: var(--bg-raised);
     border: 1px solid var(--line);
     border-radius: var(--radius);
+  }
+  select.variants.on {
+    border-color: var(--accent);
   }
   .order {
     display: flex;

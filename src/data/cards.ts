@@ -135,7 +135,7 @@ export class CardPool {
 }
 
 /** Image URL relative to the app (served from build/images by the dev server). */
-export function cardImageUrl(card: CardDef, size: "small" | "full" = "small", alt = 0): string {
+export function cardImageUrl(card: CardDef, size: "small" | "full" = "small", alt = card.art ?? 0): string {
   const printing = card.printings.find((p) => p.alt === alt) ?? card.printings[0];
   return printing ? `cards/${size}/${printing.image}` : "";
 }

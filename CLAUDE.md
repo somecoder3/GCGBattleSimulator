@@ -471,6 +471,17 @@ ab -- --decks ST12,ST12X,ST01,ST02,ST03,ST04` (Testliste ST12X = ST12 mit 4× Th
   mit Kopieren, Rückfrage bei ungespeicherten Änderungen und Löschen, −/+ in der Kartensuche und im Detail.
   `use:modal` (`src/app/lib/modal.ts`) hält die Seite unter Dialogen fest; Kartendetail am Handy oben. Details
   `docs/UI.md` „Deckauswahl“, Test `tests/app/deckgroups.test.ts`. Geprüft 375×812 und 1024 px.
+- **Varianten im Deck (29. Nov., Nutzerwunsch):** andere Drucke einer Karte (546 von 1086 Deck-Karten haben welche).
+  `DeckList.main` enthält weiter nur Kartennummern; `DeckList.arts` (Druck-Id `GD06-002-ALT1` → Anzahl) sagt, wie viele
+  Kopien Varianten sind. Regeln, KI, Prüfung, Spiel-Hash kennen `arts` nicht. Logik `src/data/arts.ts` (zählen,
+  hinzufügen, tauschen, `withArt` = Karte mit `art`, das `cardImageUrl` benutzt). Filter „Ohne/Mit/Nur Varianten“ in
+  `CardFilters` (Decks und Karten, Standard ohne; bei Varianten zählt die Seltenheit des einzelnen Drucks). Deckbau:
+  Zeile je Druck, −/+ ändern genau diesen Druck (zusammen höchstens 4), unten klebend Knopf „Varianten“ →
+  `VariantsDialog.svelte` (links Standard, rechts Varianten; Variante ± tauscht mit Standard, Standard ± ändert die
+  Gesamtzahl). Import/Export mit ALT-Ids. Spielfeld zeigt die Varianten (`gameArts`: Karten-Ids in Listenreihenfolge, die
+  ersten Kopien sind Varianten; `face` in `Board.svelte`); Endbildschirm und Deckauswahl zeigen den Standarddruck. Nicht
+  für Ressourcen/Token. Der Sync-Server prüft und speichert `arts`: Server am 29. Nov. aktualisiert; gegen einen
+  alten Server behält die App ihre Varianten lokal. Test `tests/data/arts.test.ts`, geprüft Desktop und 375×812.
 - **`dev.bat` (20. Nov., Nutzerwunsch):** Doppelklick startet `npm run dev -- --open`, vorher `npm ci` bzw.
   Submodul, falls sie fehlen. `.gitattributes`: `*.bat` mit CRLF (sonst LF für alles).
 - Nächster Schritt: Rest von **M9**: Feinschliff, Vorbereitung GitHub Pages (Bilderlösung). Offen aus M7: Such-KI deutlich stärker machen (bessere Fortsetzung,

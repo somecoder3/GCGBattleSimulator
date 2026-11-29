@@ -3,6 +3,19 @@
   // GCGDB's list formats (plain JS module, no types).
   import { formatList, parseList, resolveNames } from "../../../../gcgdb/js/lists.js";
   import { cardImageUrl, type CardPool } from "../../../data/cards";
+  import {
+    changePrint,
+    expandVariants,
+    parsePrint,
+    printCount,
+    printId,
+    printOf,
+    readArts,
+    swapPrint,
+    variantsOf,
+    withArt,
+    type ArtCounts,
+  } from "../../../data/arts";
   import { cardSrc } from "../../lib/cardimages";
   import type { CardDef } from "../../../data/types";
   import {
@@ -46,6 +59,7 @@
     type Selection,
   } from "../../lib/cardfilter";
   import { satisfiesLink } from "../../../engine/cardlib";
+  import VariantsDialog from "./VariantsDialog.svelte";
   import DeckStats from "./DeckStats.svelte";
 
   // Own decks: import, build, check, save (IndexedDB, synced with the cloud when signed in), export, and
@@ -64,7 +78,10 @@
   let editing = $state<{
     id: string;
     name: string;
+    /** Copies per card number, all printings together. */
     counts: Record<string, number>;
+    /** Of these, copies per variant (src/data/arts.ts). */
+    arts: Record<string, number>;
     /** Not an own deck (another user's, meta, starter …): view, play and copy only. */
     readonly?: boolean;
     /** What a read-only deck is ("von Max", "Meta-Archetyp", "Starter-Deck" …). */
@@ -80,6 +97,8 @@
   let confirming = $state<"leave" | "delete" | null>(null);
   /** Decks of the other signed-in users (cloud sync). */
   let shared = $state.raw<SyncDeck[]>([]);
+  /** Cards shown in the variants dialog (fixed when it opens, so no row disappears while changing). */
+  let variantCards = $state.raw<CardDef[] | null>(null);
   let dirty = $state(false);
   let filter = $state<CardFilter>(emptyFilter());
   let ordering = $state<Ordering>({ key: "level", desc: false });
@@ -147,9 +166,15 @@
 
   const countsOf = (main: readonly string[]) =>
     main.reduce<Record<string, number>>((m, no) => ((m[no] = (m[no] ?? 0) + 1), m), {});
-  const toList = (counts: Record<string, number>): DeckList => ({
+  const artsOf = (deck: DeckList) =>
+    readArts(deck, countsOf(deck.main), (id) => {
+      const { no, alt } = parsePrint(id);
+      return !!pool.get(no) && variantsOf(pool.get(no)!).some((p) => p.alt === alt);
+    });
+  const toList = ({ counts, arts }: ArtCounts): DeckList => ({
     main: Object.entries(counts).flatMap(([no, n]) => Array<string>(n).fill(no)),
     resources: Array<string>(RESOURCE_DECK_SIZE).fill(DEFAULT_RESOURCE),
+    ...(Object.keys(arts).length ? { arts: { ...arts } } : {}),
   });
 
   function opened() {
@@ -162,9 +187,20 @@
     scrollTo({ top: 0, behavior: "instant" });
   }
 
-  function newDeck(name = "Neues Deck", counts: Record<string, number> = {}, copiedFrom?: string) {
+  function newDeck(
+    name = "Neues Deck",
+    counts: Record<string, number> = {},
+    arts: Record<string, number> = {},
+    copiedFrom?: string,
+  ) {
     opened();
-    editing = { id: `u-${Date.now().toString(36)}`, name, counts, ...(copiedFrom ? { copiedFrom } : {}) };
+    editing = {
+      id: `u-${Date.now().toString(36)}`,
+      name,
+      counts,
+      arts,
+      ...(copiedFrom ? { copiedFrom } : {}),
+    };
     dirty = true;
   }
 
@@ -191,6 +227,7 @@
       id: d.id,
       name: d.name,
       counts: countsOf(d.deck.main),
+      arts: artsOf(d.deck),
       readonly: true,
       source: [d.group === "lab" ? "" : d.id, SOURCES[d.group], d.share !== undefined ? pct(d.share) : ""]
         .filter(Boolean)
@@ -207,6 +244,7 @@
     copyList = value;
     if (!editing || !archetype) return;
     const entry = value === "consensus" ? undefined : archetype.entries[Number(value)];
+    editing.arts = {};
     editing.counts = entry ? { ...entry.cards } : countsOf(archetype.consensus.main);
   }
 
@@ -228,6 +266,7 @@
       id: d.id,
       name: d.name,
       counts: countsOf(d.deck.main),
+      arts: artsOf(d.deck),
       ...(d.copiedFrom ? { copiedFrom: d.copiedFrom } : {}),
     };
     dirty = false;
@@ -240,6 +279,7 @@
       id: d.id,
       name: d.name,
       counts: countsOf(d.deck.main),
+      arts: artsOf(d.deck),
       readonly: true,
       source: `von ${d.ownerName}`,
       choiceId: sharedId(d.id),
@@ -259,7 +299,12 @@
         ? editing.name
         : `${editing.name} (Kopie)`;
     // Only another user's deck remembers where it came from (cloud sync).
-    newDeck(name, { ...editing.counts }, editing.choiceId?.startsWith("s:") ? editing.copiedFrom : undefined);
+    newDeck(
+      name,
+      { ...editing.counts },
+      { ...editing.arts },
+      editing.choiceId?.startsWith("s:") ? editing.copiedFrom : undefined,
+    );
   }
 
   function importList() {
@@ -275,17 +320,23 @@
       unknown: { name: string }[];
     };
     const counts: Record<string, number> = {};
+    const arts: Record<string, number> = {};
     const unknown: string[] = [...byName.unknown.map((u) => u.name), ...parsed.errors.map((e) => e.text)];
     for (const e of [...parsed.entries, ...byName.entries]) {
       const card = pool.get(e.id);
       if (!card) unknown.push(e.id);
-      else if (MAIN_TYPES.has(card.type)) counts[card.no] = (counts[card.no] ?? 0) + e.count;
+      else if (MAIN_TYPES.has(card.type)) {
+        counts[card.no] = (counts[card.no] ?? 0) + e.count;
+        const { alt } = parsePrint(e.id);
+        const id = printId(card.no, alt);
+        if (variantsOf(card).some((p) => p.alt === alt)) arts[id] = (arts[id] ?? 0) + e.count;
+      }
     }
     if (!Object.keys(counts).length) {
       importInfo = "Keine Karten erkannt.";
       return;
     }
-    newDeck("Importiertes Deck", counts);
+    newDeck("Importiertes Deck", counts, arts);
     message = unknown.length ? `Nicht erkannt: ${unknown.slice(0, 8).join("; ")}` : undefined;
     importInfo = undefined;
     importText = "";
@@ -303,15 +354,19 @@
     }
   }
 
-  function change(no: string, delta: number) {
+  function apply(next: (d: ArtCounts) => ArtCounts) {
     if (!editing || editing.readonly) return;
-    const n = Math.max(0, Math.min(MAX_COPIES, (editing.counts[no] ?? 0) + delta));
-    const counts = { ...editing.counts };
-    if (n) counts[no] = n;
-    else delete counts[no];
-    editing.counts = counts;
+    const before = { counts: editing.counts, arts: editing.arts };
+    const after = next(before);
+    if (after === before) return;
+    editing.counts = after.counts;
+    editing.arts = after.arts;
     dirty = true;
   }
+  /** One copy more or less of a printing (GD06-002, GD06-002-ALT1). */
+  const change = (id: string, delta: 1 | -1) => apply((d) => changePrint(d, id, delta, MAX_COPIES));
+  /** Variants dialog: a standard copy becomes the variant or the other way round. */
+  const swap = (id: string, delta: 1 | -1) => apply((d) => swapPrint(d, id, delta));
 
   async function save() {
     if (!editing || editing.readonly) return;
@@ -319,7 +374,7 @@
     const deck: UserDeck = {
       id: editing.id,
       name: editing.name.trim() || "Ohne Namen",
-      deck: toList(editing.counts),
+      deck: toList(editing),
       updatedAt: new Date().toISOString(),
       ...(before?.owner ? { owner: before.owner } : {}),
       ...(editing.copiedFrom ? { copiedFrom: editing.copiedFrom } : {}),
@@ -377,11 +432,7 @@
 
   async function copyExport() {
     if (!editing) return;
-    const entries = Object.entries(editing.counts).map(([id, count]) => ({
-      id,
-      count,
-      name: pool.get(id)?.name,
-    }));
+    const entries = rows.map(({ card, n }) => ({ id: printOf(card), count: n, name: card.name }));
     const format = EXPORT_FORMATS.find((f) => f.id === exportFormat) ?? EXPORT_FORMATS[0];
     try {
       await navigator.clipboard.writeText(formatList(entries, format.id) as string);
@@ -399,7 +450,7 @@
     const entry = archetype && copyList !== "consensus" ? archetype.entries[Number(copyList)] : undefined;
     if (entry) {
       id = `${id}T${Number(copyList) + 1}`;
-      const deck = toList(editing.counts);
+      const deck = toList(editing);
       pickDeck({
         id,
         name: `${editing.name} – Platz ${entry.placing} ${entry.tournament.name}`,
@@ -425,7 +476,7 @@
       .replace(/^unknown card (\S+)$/, "Unbekannte Karte $1");
   }
 
-  const list = $derived(editing ? toList(editing.counts) : null);
+  const list = $derived(editing ? toList(editing) : null);
   const total = $derived(list?.main.length ?? 0);
   const problems = $derived.by(() => {
     if (!list || !editing) return [];
@@ -437,12 +488,26 @@
       ? Object.keys(editing.counts).filter((no) => lib.has(no) && lib.get(no).script.status === "partial")
       : [],
   );
+  /** Cards of the deck in the order of the list. */
+  const cardsInDeck = $derived(
+    Object.keys(editing?.counts ?? {})
+      .flatMap((no) => pool.get(no) ?? [])
+      .sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.no.localeCompare(b.no)),
+  );
+  /** Rows of the list: every printing on its own, the variants below their standard card. */
+  const rows = $derived.by(() => {
+    const d = editing;
+    if (!d) return [];
+    return cardsInDeck.flatMap((c) =>
+      [c, ...variantsOf(c).map((p) => withArt(c, p.alt))]
+        .map((card) => ({ id: printOf(card), no: c.no, card, n: printCount(d, printOf(card)) }))
+        .filter((r) => r.n > 0),
+    );
+  });
+  const withVariants = $derived(cardsInDeck.filter((c) => variantsOf(c).length));
   const grouped = $derived.by(() => {
     if (!editing) return [];
-    const entries = Object.entries(editing.counts)
-      .map(([no, n]) => ({ no, n, card: pool.get(no)! }))
-      .filter((e) => e.card)
-      .sort((a, b) => (a.card.level ?? 0) - (b.card.level ?? 0) || a.no.localeCompare(b.no));
+    const entries = rows;
     return ["UNIT", "PILOT", "COMMAND", "BASE"].map((type) => ({
       type,
       cards: entries.filter((e) => e.card.type === type),
@@ -456,11 +521,12 @@
       }),
     ),
   );
+  const searchCards = $derived(expandVariants(deckCards, filter.variants ?? "none"));
   const results = $derived.by(() => {
     const match = cardMatcher(filter);
     const colors = colorsInDeck;
     return sortCards(
-      deckCards.filter(
+      searchCards.filter(
         (c) => match(c) && (!deckColorsOnly || !colors.size || !c.color || colors.has(c.color)),
       ),
       ordering,
@@ -468,7 +534,7 @@
   });
   // Back to the first cards when the filter changes.
   $effect(() => {
-    void [filter.query, filter.selection, ordering, deckColorsOnly];
+    void [filter.query, filter.selection, filter.variants, ordering, deckColorsOnly];
     shown = SHOW_STEP;
   });
   const TYPE_NAMES: Record<string, string> = {
@@ -477,6 +543,7 @@
     COMMAND: "Commands",
     BASE: "Bases",
   };
+  const rarity = (c: CardDef) => c.printings.find((p) => p.alt === c.art)?.rarity ?? "";
   const IMPORT_EXAMPLE = [
     "4x GD05-066",
     "2 Shining Gundam GD05-066",
@@ -484,7 +551,7 @@
     "(ExBurst, Limitless, TTS, Namen …)",
   ].join("\n");
 
-  const entries = $derived(grouped.flatMap((g) => g.cards.map((c) => ({ card: c.card, n: c.n }))));
+  const entries = $derived(cardsInDeck.map((card) => ({ card, n: editing?.counts[card.no] ?? 0 })));
   const links = (unit: CardDef, pilot: CardDef) =>
     lib.has(unit.no) && lib.has(pilot.no) && satisfiesLink(lib.get(unit.no), lib.get(pilot.no));
   /** A column or tag of the statistics filters the card search; the same one again undoes it. */
@@ -663,20 +730,20 @@
               {#if g.cards.length}
                 <h3>{TYPE_NAMES[g.type]} <small>{g.cards.reduce((s, c) => s + c.n, 0)}</small></h3>
                 <ul>
-                  {#each g.cards as c (c.no)}
+                  {#each g.cards as c (c.id)}
                     <li>
                       {#if editing.readonly}
                         <span class="n">{c.n}×</span>
                       {:else}
-                        <button class="minus" onclick={() => change(c.no, -1)} aria-label="Eine weniger"
+                        <button class="minus" onclick={() => change(c.id, -1)} aria-label="Eine weniger"
                           >−</button
                         >
                         <span class="n">{c.n}</span>
                         <button
                           class="plus"
-                          onclick={() => change(c.no, 1)}
+                          onclick={() => change(c.id, 1)}
                           aria-label="Eine mehr"
-                          disabled={c.n >= MAX_COPIES}>+</button
+                          disabled={(editing.counts[c.no] ?? 0) >= MAX_COPIES}>+</button
                         >
                       {/if}
                       <button
@@ -696,7 +763,11 @@
                           />
                         </span>
                         <span class="lv">Lv.{c.card.level ?? "–"}</span>
-                        <span class="title">{c.card.name} <small>{c.no}</small></span>
+                        <span class="title"
+                          >{#if c.card.art}<b class="alt">ALT{c.card.art}</b>{/if}
+                          {c.card.name}
+                          <small>{c.no}{c.card.art ? ` · ${rarity(c.card)}` : ""}</small></span
+                        >
                       </button>
                     </li>
                   {/each}
@@ -713,25 +784,30 @@
           {/if}
         </div>
         {#if !editing.readonly}<div class="search">
-            <CardFilters cards={deckCards} bind:filter bind:ordering count={results.length} id="deck" />
+            <CardFilters cards={searchCards} bind:filter bind:ordering count={results.length} id="deck" />
             <label class="only">
               <input type="checkbox" bind:checked={deckColorsOnly} />
               Nur Farben des Decks{colorsInDeck.size ? ` (${[...colorsInDeck].join("/")})` : ""}
             </label>
             <div class="results">
-              {#each results.slice(0, shown) as c (c.no)}
-                {@const n = editing.counts[c.no] ?? 0}
+              {#each results.slice(0, shown) as c (printOf(c))}
+                {@const id = printOf(c)}
+                {@const n =
+                  filter.variants === "with" || c.art ? printCount(editing, id) : (editing.counts[c.no] ?? 0)}
+                {@const std = printCount(editing, id)}
                 <div class="result" class:in={n > 0}>
                   <button class="img" onclick={() => (detail = c)} title={c.name}>
                     <CardImage card={c} src={cardImageUrl(c, "small")} />
                   </button>
                   <div class="step" role="group" aria-label="{c.name}: Anzahl im Deck">
-                    <button onclick={() => change(c.no, -1)} disabled={n === 0} aria-label="Eine weniger"
+                    <button onclick={() => change(id, -1)} disabled={std === 0} aria-label="Eine weniger"
                       >−</button
                     >
                     <span class="count" aria-live="polite">{n}</span>
-                    <button onclick={() => change(c.no, 1)} disabled={n >= MAX_COPIES} aria-label="Eine mehr"
-                      >+</button
+                    <button
+                      onclick={() => change(id, 1)}
+                      disabled={(editing.counts[c.no] ?? 0) >= MAX_COPIES}
+                      aria-label="Eine mehr">+</button
                     >
                   </div>
                 </div>
@@ -746,6 +822,17 @@
             {/if}
           </div>{/if}
       </div>
+      {#if !editing.readonly}
+        <div class="bottom">
+          <button
+            class="btn"
+            onclick={() => (variantCards = withVariants)}
+            disabled={!withVariants.length}
+            title={withVariants.length ? undefined : "Keine Karte im Deck hat Varianten"}>Varianten</button
+          >
+          <span class="hint">{total} / {DECK_SIZE} Karten</span>
+        </div>
+      {/if}
     </div>
   {/if}
 </section>
@@ -804,6 +891,20 @@
   </dialog>
 {/if}
 
+{#if variantCards && editing && !editing.readonly}
+  {@const d = editing}
+  <VariantsDialog
+    cards={variantCards}
+    max={MAX_COPIES}
+    total={(no) => d.counts[no] ?? 0}
+    count={(id) => printCount(d, id)}
+    onchange={change}
+    onswap={swap}
+    ondetail={(c) => (detail = c)}
+    onclose={() => (variantCards = null)}
+  />
+{/if}
+
 {#if detail}
   <CardDetail
     card={detail}
@@ -813,8 +914,9 @@
       ? {
           deckColors: colorsInDeck,
           count: (no: string) => editing?.counts[no] ?? 0,
-          onadd: (no: string) => change(no, 1),
-          onremove: (no: string) => change(no, -1),
+          printCount: (id: string) => (editing ? printCount(editing, id) : 0),
+          onadd: (id: string) => change(id, 1),
+          onremove: (id: string) => change(id, -1),
         }
       : {}}
   />
@@ -1087,6 +1189,31 @@
   .editor.single {
     grid-template-columns: minmax(0, 560px);
   }
+  /* The button row stays at the bottom edge of the window while the list scrolls. */
+  .bottom {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 14px -18px -18px;
+    padding: 10px 18px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 14px 14px;
+    background: var(--bg-raised);
+  }
+  .bottom .hint {
+    margin: 0;
+  }
+  .cardname .alt {
+    margin-right: 2px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgb(255 209 102 / 18%);
+    color: #ffd166;
+    font-size: 11px;
+  }
   .name.readonly {
     margin: 0;
     font-size: 18px;
@@ -1306,6 +1433,10 @@
     }
     .panel {
       padding: 14px;
+    }
+    .bottom {
+      margin: 14px -14px -14px;
+      padding-inline: 14px;
     }
     .results {
       grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));

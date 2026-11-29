@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { CardPool } from "../../data/cards";
+  import { expandVariants, printOf } from "../../data/arts";
   import type { CardDef } from "../../data/types";
   import { cardMatcher, emptyFilter, sortCards, type CardFilter, type Ordering } from "../lib/cardfilter";
   import CardDetail from "./CardDetail.svelte";
@@ -12,13 +13,14 @@
   let ordering = $state<Ordering>({ key: "no", desc: false });
   let selected = $state<CardDef>();
 
-  const filtered = $derived(sortCards(pool.cards.filter(cardMatcher(filter)), ordering));
+  const cards = $derived(expandVariants(pool.cards, filter.variants ?? "none"));
+  const filtered = $derived(sortCards(cards.filter(cardMatcher(filter)), ordering));
 </script>
 
-<CardFilters cards={pool.cards} bind:filter bind:ordering count={filtered.length} id="cards" />
+<CardFilters {cards} bind:filter bind:ordering count={filtered.length} id="cards" />
 
 <ul class="grid">
-  {#each filtered as card (card.no)}
+  {#each filtered as card (printOf(card))}
     <li><CardTile {card} onselect={() => (selected = card)} /></li>
   {/each}
 </ul>

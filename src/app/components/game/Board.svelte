@@ -3,6 +3,7 @@
   import { flip } from "svelte/animate";
   import { crossfade, fade, fly } from "svelte/transition";
   import { cardImageUrl } from "../../../data/cards";
+  import { gameArts, withArt } from "../../../data/arts";
   import CardImage from "../CardImage.svelte";
   import type { FieldDeck } from "../../../ai/opponent";
   import { DIFFICULTIES, makePolicy, type AiName } from "../../../ai/registry";
@@ -75,6 +76,14 @@
   // svelte-ignore state_referenced_locally
   const human = session.human;
   const enemy: PlayerId = human === 0 ? 1 : 0;
+
+  /** The variants (printings) of both decks; only for cards the human may see (def, face). */
+  // svelte-ignore state_referenced_locally
+  const arts = gameArts(session.setup.decks);
+  function face(id: CardId, no: string): CardDef | undefined {
+    const card = pool.get(no);
+    return card && withArt(card, arts.get(id));
+  }
 
   const SPEEDS = [
     { label: "Langsam", ms: 1100 },
@@ -306,7 +315,7 @@
     for (const st of fresh) {
       for (const e of st.events) {
         if (e.t === "play" && isCommand(e.card)) {
-          const card = pool.get(session.state.cards[e.card]!.no)!;
+          const card = face(e.card, session.state.cards[e.card]!.no)!;
           cur = {
             id: e.card,
             card,
@@ -482,7 +491,7 @@
   let under = $state.raw<Revealed[]>([]);
 
   function reveal(step?: LogStep) {
-    const card = (id: CardId) => pool.get(session.state.cards[id]!.no);
+    const card = (id: CardId) => face(id, session.state.cards[id]!.no);
     const events = step?.events ?? [];
     const fresh = events.flatMap((e): Revealed[] => {
       const c = e.t === "shieldBreak" ? card(e.card) : undefined;
@@ -830,7 +839,7 @@
     let no = view.cards[id]!.no;
     // Replay with open hands: the opponent's hand cards come from the full state.
     if (no === HIDDEN && revealHands && view.cards[id]!.zone === "hand") no = session.state.cards[id]!.no;
-    return no === HIDDEN ? undefined : pool.get(no);
+    return no === HIDDEN ? undefined : face(id, no);
   }
 
   const name = (id: CardId) => cardName(engine, view, id, human);
@@ -1840,9 +1849,9 @@
                     <button
                       class="ref"
                       class:theirs={view.cards[seg.card.id]?.owner !== human}
-                      onpointerenter={() => (peek = pool.get(seg.card.no) ?? null)}
+                      onpointerenter={() => (peek = face(seg.card.id, seg.card.no) ?? null)}
                       onpointerleave={() => (peek = null)}
-                      onfocus={() => (peek = pool.get(seg.card.no) ?? null)}
+                      onfocus={() => (peek = face(seg.card.id, seg.card.no) ?? null)}
                       onblur={() => (peek = null)}>{seg.card.name}</button
                     >
                   {:else}{seg.text}{/if}

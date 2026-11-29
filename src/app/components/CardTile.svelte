@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { printOf } from "../../data/arts";
   import { cardImageUrl } from "../../data/cards";
   import type { CardDef } from "../../data/types";
   import CardImage from "./CardImage.svelte";
@@ -6,7 +7,7 @@
   let { card, onselect }: { card: CardDef; onselect: () => void } = $props();
 </script>
 
-<button class="tile" onclick={onselect} aria-label={`${card.no} ${card.name}`}>
+<button class="tile" onclick={onselect} aria-label={`${printOf(card)} ${card.name}`}>
   <CardImage {card} src={cardImageUrl(card, "small")} />
 </button>
 

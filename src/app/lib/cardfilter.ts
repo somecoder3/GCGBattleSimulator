@@ -4,6 +4,7 @@
 // an ordering, and a search field with field syntax ("trait:zeon ap>=4", "type:unit OR type:pilot",
 // "kw<>blocker", quotes, parentheses).
 
+import { printOf, type VariantMode } from "../../data/arts";
 import { CARD_TYPES, COLORS, type CardDef } from "../../data/types";
 
 /** The value of a missing number (level of a Resource, AP of a Pilot …), shown as "–". */
@@ -85,10 +86,14 @@ export function cardFacts(card: CardDef): CardFacts {
   const linkTypes = card.link.length
     ? [...new Set(card.link.map((l) => ("pilotName" in l ? "name" : "trait")))]
     : ["none"];
-  const rarities = [...new Set(card.printings.map((p) => p.rarity))];
+  // A single printing (variant filter) has only its own rarity.
+  const printings =
+    card.art === undefined ? card.printings : card.printings.filter((p) => p.alt === card.art);
+  const rarities = [...new Set(printings.map((p) => p.rarity))];
   const keywords = keywordsOf(card.text);
   const text = [
     card.no,
+    ...(card.art ? [printOf(card)] : []),
     card.name,
     card.type,
     card.color ?? "",
@@ -215,6 +220,8 @@ export type Selection = Partial<Record<SectionKey, string[]>>;
 export interface CardFilter {
   query: string;
   selection: Selection;
+  /** Variants in the list: only the standard cards (default), every printing, or only variants. */
+  variants?: VariantMode;
 }
 
 export const emptyFilter = (): CardFilter => ({ query: "", selection: {} });
@@ -224,7 +231,7 @@ export function activeSections(f: CardFilter): SectionKey[] {
 }
 
 export function isActive(f: CardFilter): boolean {
-  return f.query.trim() !== "" || activeSections(f).length > 0;
+  return f.query.trim() !== "" || activeSections(f).length > 0 || (f.variants ?? "none") !== "none";
 }
 
 /** A filter test for many cards (the query is parsed once). Throws nothing: a broken query matches as text. */
@@ -286,7 +293,9 @@ export function sortCards(cards: readonly CardDef[], o: Ordering): CardDef[] {
     hp: numeric((c) => c.hp),
     rarity: numeric(rarityRank),
   };
-  return [...cards].sort((a, b) => cmp[o.key](a, b) || a.no.localeCompare(b.no));
+  return [...cards].sort(
+    (a, b) => cmp[o.key](a, b) || a.no.localeCompare(b.no) || (a.art ?? 0) - (b.art ?? 0),
+  );
 }
 
 // ------------------------------------------------------------------------------------------------

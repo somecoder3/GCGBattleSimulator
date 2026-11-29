@@ -52,6 +52,8 @@ export interface CardDef {
   printings: Printing[];
   /** True for tokens (set T, EX Base/Resource) and Resources: not allowed in the main deck. */
   token: boolean;
+  /** The printing to show (`Printing.alt`); only set on copies made by withArt() (src/data/arts.ts). */
+  art?: number;
 }
 
 // Raw shape of data/cards.json, only the fields we use.

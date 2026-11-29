@@ -224,6 +224,8 @@ export interface DeckList {
   main: string[];
   /** 10 Resource card numbers. */
   resources: string[];
+  /** Of these, copies shown as a variant (printing id → copies); only for display, see src/data/arts.ts. */
+  arts?: Record<string, number>;
 }
 
 export interface GameState {

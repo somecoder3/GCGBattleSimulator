@@ -193,7 +193,11 @@ export function deckDeleted(d: UserDeck): void {
 const upload = (d: UserDeck, extra: Partial<DeckUpload> = {}): DeckUpload => ({
   id: d.id,
   name: d.name,
-  deck: { main: [...d.deck.main], resources: [...d.deck.resources] },
+  deck: {
+    main: [...d.deck.main],
+    resources: [...d.deck.resources],
+    ...(d.deck.arts ? { arts: { ...d.deck.arts } } : {}),
+  },
   updatedAt: d.updatedAt,
   ...(d.note ? { note: d.note } : {}),
   ...(d.copiedFrom ? { copiedFrom: d.copiedFrom } : {}),
@@ -273,6 +277,9 @@ async function syncOnce(): Promise<void> {
       }
       if (!s || s.deleted || d.updatedAt > s.updatedAt) s = await put(upload(d));
       const next = local(s);
+      // A server from before the variants leaves them out of its answer: keep them here.
+      if (s.updatedAt === d.updatedAt && d.deck.arts && !s.deck.arts)
+        next.deck = { ...next.deck, arts: d.deck.arts };
       if (JSON.stringify(next) !== JSON.stringify(d)) await db.decks.put(next);
       mine.add(d.id);
     }

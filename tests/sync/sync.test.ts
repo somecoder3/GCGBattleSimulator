@@ -117,6 +117,11 @@ describe("sync API", () => {
       ["u-a", "Papa"],
       ["u-b", "Sohn"],
     ]);
+    // Variants are stored with the list.
+    const list = { main: ["ST01-001"], resources: ["R-001"], arts: { "ST01-001-ALT1": 1 } };
+    const styled = await put(tDad, deck("u-v", "2026-11-24T10:00:00Z", { deck: list }));
+    expect((styled.body as unknown as SyncDeck).deck).toEqual(list);
+    await put(tDad, deck("u-v", "2026-11-24T10:01:00Z", { deleted: true }));
     // The son may not change or delete his father's deck.
     expect((await put(tSon, deck("u-a", "2026-11-24T11:00:00Z", { name: "Meins" }))).status).toBe(403);
     // Older changes lose, newer ones win; deleting leaves a marker.

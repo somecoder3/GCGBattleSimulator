@@ -140,7 +140,11 @@ export class SyncStore {
     }
     const data: Omit<SyncDeck, "id" | "owner" | "ownerName" | "updatedAt" | "deleted"> = {
       name: upload.name,
-      deck: { main: upload.deck.main, resources: upload.deck.resources },
+      deck: {
+        main: upload.deck.main,
+        resources: upload.deck.resources,
+        ...(upload.deck.arts ? { arts: upload.deck.arts } : {}),
+      },
       ...(upload.note ? { note: upload.note } : {}),
       ...(upload.copiedFrom ? { copiedFrom: upload.copiedFrom } : {}),
     };

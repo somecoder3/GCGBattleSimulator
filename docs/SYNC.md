@@ -25,6 +25,7 @@ Eigene Decks auf allen Geräten, Decks der anderen ansehen, damit spielen und ko
   andere Geräte sie auch löschen; offline Gelöschtes merkt sich die App (`localStorage` `…sync-deleted`).
   Lokale Decks ohne Besitzer lädt hoch, wer sich auf dem Gerät anmeldet. Meldet sich danach ein anderes Konto
   an, verschwinden die Decks des ersten Kontos lokal (sie bleiben auf dem Server und erscheinen als fremde).
+- **Varianten:** `deck.arts` (Druck-Id → Anzahl, optional) wird geprüft und mitgespeichert. Ein Server von vor dem 29. Nov. 2026 lässt es weg; die App behält es dann lokal, andere Geräte sehen die Standardkarten.
 - **Grenzen:** 500 Decks je Konto, 120 Karten je Liste, Kartennummern-Muster, 64 KB je Anfrage,
   20 Anmeldeversuche je Minute und Adresse. CORS nur für `somecoder3.github.io` und lokale Server.
 

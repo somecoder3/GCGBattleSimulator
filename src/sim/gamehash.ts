@@ -3,7 +3,7 @@
 // A game follows from its job and its index (runner.ts), so the hash is computed from exactly what decides
 // the game: decks (ids and lists), AIs, seed, pairing mode, rules, weights, mulligans, turn limit. Fields
 // that don't change a game (number of games, deck names, meta shares, card statistics, checks) are left
-// out: the same game in a larger run keeps its hash. Nothing has to be stored; saved runs are searched by
+// out, also variants of cards (DeckList.arts): the same game in a larger run keeps its hash. Nothing has to be stored; saved runs are searched by
 // computing the hashes again.
 
 import type { SimJob } from "./runner";
@@ -37,7 +37,7 @@ function stable(value: unknown): string {
 /** The part of a job that decides its games. */
 export function jobKey(job: SimJob): string {
   return stable({
-    decks: job.decks.map((d) => ({ id: d.id, deck: d.deck })),
+    decks: job.decks.map((d) => ({ id: d.id, deck: { main: d.deck.main, resources: d.deck.resources } })),
     mirrors: job.mirrors ?? true,
     mode: job.mode ?? "pairs",
     focus: job.mode === "gauntlet" ? job.focus : undefined,

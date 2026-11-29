@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { printId } from "../../data/arts";
   import { cardImageUrl, type CardPool } from "../../data/cards";
   import type { CardDef } from "../../data/types";
   import { splitCardText } from "../lib/cardtext";
@@ -13,6 +14,7 @@
     pool,
     deckColors,
     count,
+    printCount,
     onadd,
     onremove,
   }: {
@@ -21,7 +23,11 @@
     /** With the pool: "Passt zu" (partner cards; clicking one shows it here, "Zurück" returns). */
     pool?: CardPool;
     deckColors?: ReadonlySet<string>;
+    /** Copies in the deck, all printings of the card together. */
     count?: (no: string) => number;
+    /** Copies of one printing (id like GD06-002-ALT1). */
+    printCount?: (id: string) => number;
+    /** Adds exactly this printing. */
     onadd?: (no: string) => void;
     /** With `onadd`: "−" next to the count. */
     onremove?: (no: string) => void;
@@ -40,7 +46,7 @@
   });
 
   $effect(() => {
-    alt = card.printings[0]?.alt ?? 0;
+    alt = card.art ?? card.printings[0]?.alt ?? 0;
     if (!dialog.open) {
       dialog.showModal();
       // No focus ring on the first button (and no scrolling to it); Esc and the close button still work.
@@ -119,22 +125,24 @@
         </div>
       {/if}
       {#if onadd && count}
-        {@const n = count(card.no)}
+        {@const total = count(card.no)}
+        {@const id = printId(card.no, alt)}
+        {@const n = printCount ? printCount(id) : total}
         <div class="deck-row">
-          <span>Im Deck</span>
+          <span>Im Deck{alt && printCount ? ` (ALT${alt})` : ""}</span>
           {#if onremove}
             <span class="step" role="group" aria-label="Anzahl im Deck">
-              <button onclick={() => onremove(card.no)} disabled={n === 0} aria-label="Eine weniger">−</button
-              >
+              <button onclick={() => onremove(id)} disabled={n === 0} aria-label="Eine weniger">−</button>
               <strong>{n}</strong>
-              <button onclick={() => onadd(card.no)} disabled={n >= MAX_COPIES} aria-label="Eine mehr"
+              <button onclick={() => onadd(id)} disabled={total >= MAX_COPIES} aria-label="Eine mehr"
                 >+</button
               >
             </span>
           {:else}
             <strong>{n}</strong>
-            <button class="more" onclick={() => onadd(card.no)} disabled={n >= MAX_COPIES}>+ Ins Deck</button>
+            <button class="more" onclick={() => onadd(id)} disabled={total >= MAX_COPIES}>+ Ins Deck</button>
           {/if}
+          {#if total !== n}<small class="total">alle Drucke zusammen: {total}</small>{/if}
         </div>
       {/if}
     </div>
@@ -267,6 +275,9 @@
     gap: 12px;
     margin-top: 12px;
     font-size: 14px;
+  }
+  .deck-row .total {
+    color: var(--text-dim);
   }
   .deck-row .more {
     padding: 4px 12px;

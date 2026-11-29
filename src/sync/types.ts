@@ -38,6 +38,7 @@ export const LIMITS = {
 };
 
 const CARD_NO = /^[A-Z0-9]{1,8}-[A-Z0-9]{1,8}$/;
+const PRINT_ID = /^[A-Z0-9]{1,8}-[A-Z0-9]{1,8}-ALT\d{1,3}$/;
 const DECK_ID = /^[\w:.-]+$/;
 
 /** The upload's problem, or undefined if it is fine. */
@@ -60,6 +61,19 @@ export function deckProblem(x: unknown): string | undefined {
   for (const cards of [list.main, list.resources]) {
     if (cards.length > LIMITS.cards) return "Zu viele Karten.";
     if (!cards.every((no) => typeof no === "string" && CARD_NO.test(no))) return "Unbekannte Kartennummer.";
+  }
+  const arts: unknown = list.arts;
+  if (arts !== undefined) {
+    if (!arts || typeof arts !== "object" || Array.isArray(arts)) return "Ungültige Varianten.";
+    const entries = Object.entries(arts);
+    if (
+      entries.length > LIMITS.cards ||
+      !entries.every(
+        ([id, n]) =>
+          PRINT_ID.test(id) && Number.isInteger(n) && (n as number) > 0 && (n as number) <= LIMITS.cards,
+      )
+    )
+      return "Ungültige Varianten.";
   }
   return undefined;
 }
