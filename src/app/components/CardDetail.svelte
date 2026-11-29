@@ -7,6 +7,7 @@
   import CardPartners from "./CardPartners.svelte";
   import { MAX_COPIES } from "../../engine/deck";
   import { modal } from "../lib/modal";
+  import CardCollections from "./collections/CardCollections.svelte";
 
   let {
     card: start,
@@ -17,6 +18,7 @@
     printCount,
     onadd,
     onremove,
+    collection,
   }: {
     card: CardDef;
     onclose: () => void;
@@ -31,6 +33,8 @@
     onadd?: (no: string) => void;
     /** With `onadd`: "−" next to the count. */
     onremove?: (no: string) => void;
+    /** Collection that is open (shown even if it isn't watched). */
+    collection?: string;
   } = $props();
 
   /** Cards opened from "Passt zu", the last one is shown. */
@@ -145,6 +149,7 @@
           {#if total !== n}<small class="total">alle Drucke zusammen: {total}</small>{/if}
         </div>
       {/if}
+      <CardCollections {card} {alt} current={collection} />
     </div>
     {#if pool}
       <div class="wide">

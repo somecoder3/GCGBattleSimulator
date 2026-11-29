@@ -27,6 +27,8 @@
     ordering = $bindable(),
     count,
     id,
+    keepVariants = false,
+    onvariants,
   }: {
     /** The cards the filters choose from (their values and counts fill the sections). */
     cards: readonly CardDef[];
@@ -36,6 +38,9 @@
     count: number;
     /** Name of the list, for its stored ordering ("cards", "deck"). */
     id: string;
+    /** "Alles zurücksetzen" leaves the variant filter (a collection remembers it). */
+    keepVariants?: boolean;
+    onvariants?: (mode: VariantMode) => void;
   } = $props();
 
   const PREFS_KEY = "gcg-battle-simulator.card-filters";
@@ -133,7 +138,7 @@
     for (const k of prefs.locks) if (filter.selection[k]) kept[k] = filter.selection[k];
     filter.selection = kept;
     filter.query = "";
-    filter.variants = "none";
+    if (!keepVariants) filter.variants = "none";
     picks = {};
   }
 
@@ -391,7 +396,10 @@
       aria-label="Varianten (andere Drucke)"
       title="Varianten sind andere Drucke derselben Karte"
       value={variants}
-      onchange={(e) => (filter.variants = e.currentTarget.value as VariantMode)}
+      onchange={(e) => {
+        filter.variants = e.currentTarget.value as VariantMode;
+        onvariants?.(filter.variants);
+      }}
     >
       <option value="none">Ohne Varianten</option>
       <option value="with">Mit Varianten</option>
@@ -444,7 +452,7 @@
           {/if}
         </div>
       {/each}
-      {#if active.length || filter.query || variants !== "none"}
+      {#if active.length || filter.query || (variants !== "none" && !keepVariants)}
         <button class="link" onclick={resetAll}>Alles zurücksetzen</button>
       {/if}
     </div>

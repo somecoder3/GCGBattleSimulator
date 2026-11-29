@@ -199,6 +199,23 @@ Liste bekommt den Fokus (keine Tastatur), am Desktop die Suche.
   und steht nach dem Schließen exakt wie vorher. Kartendetail am Handy oben ausgerichtet, scrollt in sich,
   Schließen-Knopf fest oben rechts.
 
+## Collections (Karten-Reiter, Nutzerwunsch 29. Nov.)
+
+Umschalter „Alle Karten | Collections“ in `CardBrowser.svelte` (nicht im Labor). Dateien in
+`src/app/components/collections/`, Zustand `src/app/lib/collections.svelte.ts` (`collections`, Runes), Speicher
+`collectiondb.ts` (eigene IndexedDB, damit alte Tabs kein Versions-Upgrade blockieren), Listen `collectionlist.ts`,
+Daten und Zusammenführen `src/data/collections.ts`, Abgleich in `docs/SYNC.md`.
+
+- Übersicht: eigene und „Collections von …“ mit Farbe, Anzahl, Auge (beobachten). Neu/Bearbeiten: Name, Farbe, Privat.
+- Geöffnet: alle Drucke (auch Token, Ressourcen), −/Anzahl/+ direkt an der Karte, sofort gespeichert; „Alle |
+  Enthaltene | Fehlende“ (wird beim Zählen nicht neu berechnet, damit nichts unter dem Finger wegspringt). Der
+  Variantenfilter gehört zur Collection („Alles zurücksetzen“ lässt ihn stehen); bei fremden startet er mit dem des
+  Besitzers, Änderungen merkt sich nur das Gerät. Import (hinzufügen/ersetzen) und „Liste kopieren“ (auch ExBurst CSV).
+- Symbole (`WatchBadges`): je beobachteter Collection ein Schildchen in ihrer Farbe in der Kartenübersicht,
+  Kartensuche und Deckliste, dazu Zeilen im Kartendetail (eigene dort änderbar). Ohne Varianten „2(3)“ = 2 Standard,
+  3 mit Varianten (Klammer nur, wenn verschieden); mit Varianten zählt jeder Druck für sich.
+- Karten ohne ALT0 (R-001, EXB-001, EXR-001): Der erste Druck steht für die Standardkarte (`shownPrint`).
+
 ## Geprüft
 
 1440×900, 1024×640 (Feld passt, „Main Phase beenden“ klickbar), 375×812 (kein waagerechtes Scrollen), Replay.

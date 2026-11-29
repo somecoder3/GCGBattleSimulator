@@ -84,7 +84,10 @@
           }}>Abmelden</button
         >
       {:else}
-        <p>Mit Google anmelden: eigene Decks auf allen Geräten, Decks der anderen ansehen und kopieren.</p>
+        <p>
+          Mit Google anmelden: eigene Decks und Collections auf allen Geräten, die der anderen ansehen und
+          kopieren.
+        </p>
         <div class="google" bind:this={google}></div>
         {#if status.error}<p class="err">{status.error}</p>{/if}
       {/if}

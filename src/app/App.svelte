@@ -10,6 +10,7 @@
   import { db, type SavedRun } from "./lib/db";
   import { BUNDLED_SNAPSHOT, setLabDecks, setSnapshot, setUserDecks } from "./lib/decks";
   import { fetchLabDecks, lab, labConnect } from "./lib/lab";
+  import { collections } from "./lib/collections.svelte";
   import { startSync, syncAvailable } from "./lib/sync";
   import AccountMenu from "./components/AccountMenu.svelte";
 
@@ -66,6 +67,7 @@
     } catch {
       // IndexedDB (or the lab) unavailable: bundled data only.
     }
+    if (syncAvailable) await collections.load();
     // Cloud sync of own decks (signed in with Google); runs in the background.
     startSync();
     if (labConnect()) {

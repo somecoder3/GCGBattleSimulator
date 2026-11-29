@@ -482,6 +482,12 @@ ab -- --decks ST12,ST12X,ST01,ST02,ST03,ST04` (Testliste ST12X = ST12 mit 4× Th
   ersten Kopien sind Varianten; `face` in `Board.svelte`); Endbildschirm und Deckauswahl zeigen den Standarddruck. Nicht
   für Ressourcen/Token. Der Sync-Server prüft und speichert `arts`: Server am 29. Nov. aktualisiert; gegen einen
   alten Server behält die App ihre Varianten lokal. Test `tests/data/arts.test.ts`, geprüft Desktop und 375×812.
+- **Collections (29. Nov., Nutzerwunsch):** Karten-Reiter „Alle Karten | Collections“: eigene Collections mit Name, Farbe,
+  Privat-Häkchen, Anzahl je Druck, gemerktem Variantenfilter, Import/Export; fremde nur lesend. Beobachtete (Auge, je
+  Konto) zeigen Schildchen an den Karten (Übersicht, Deckbau, Detail); ohne Varianten „2(3)“ = Standard (alle Drucke).
+  Abgleich Wert für Wert statt „letzte Änderung gewinnt“ (`src/data/collections.ts`, `collections.svelte.ts`). Nicht im
+  Labor. Beschreibung `docs/UI.md` „Collections“ und `docs/SYNC.md`, Tests `tests/sync/collections.test.ts`. Geprüft
+  1280×800 und 375×812 gegen einen lokalen Sync-Server mit Testkonten. Sync-Server am 29. Nov. aktualisiert.
 - **`dev.bat` (20. Nov., Nutzerwunsch):** Doppelklick startet `npm run dev -- --open`, vorher `npm ci` bzw.
   Submodul, falls sie fehlen. `.gitattributes`: `*.bat` mit CRLF (sonst LF für alles).
 - Nächster Schritt: Rest von **M9**: Feinschliff, Vorbereitung GitHub Pages (Bilderlösung). Offen aus M7: Such-KI deutlich stärker machen (bessere Fortsetzung,

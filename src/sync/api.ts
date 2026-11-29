@@ -5,6 +5,9 @@
 //   GET  /api/me                          → user
 //   GET  /api/decks                       → SyncDeck[]     all decks of all users (incl. deleted markers)
 //   PUT  /api/decks/:id   DeckUpload      → SyncDeck       own decks only; last change wins
+//   GET  /api/collections?since=<rev>     → CollectionsAnswer  what changed; private ones only for their owner
+//   PUT  /api/collections/:id  Collection → SyncCollection     own ones only; merged value by value
+//   PUT  /api/watches     StampedMap      → StampedMap         which collections this user watches
 //   GET  /api/health
 //
 // Signed in with "Authorization: Bearer <token>" (no cookies: the app runs on another site, and browsers
@@ -13,6 +16,7 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { TokenError, verifyGoogleToken, type KeySource } from "./google";
+import { collectionProblem, watchesProblem, type Collection, type StampedMap } from "../data/collections";
 import type { SyncStore } from "./store";
 import { deckProblem, type DeckUpload, type SyncUser } from "./types";
 
@@ -31,6 +35,8 @@ export function allowedOrigin(origin: string): boolean {
 }
 
 const MAX_BODY = 64 * 1024;
+/** A whole collection (an import of thousands of printings) is larger. */
+const MAX_COLLECTION = 1024 * 1024;
 
 class HttpError extends Error {
   constructor(
@@ -41,13 +47,13 @@ class HttpError extends Error {
   }
 }
 
-function readBody(req: IncomingMessage): Promise<unknown> {
+function readBody(req: IncomingMessage, max = MAX_BODY): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const parts: Buffer[] = [];
     let size = 0;
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_BODY) {
+      if (size > max) {
         reject(new HttpError(413, "Zu groß."));
         req.destroy();
       } else parts.push(chunk);
@@ -156,6 +162,34 @@ export function createSyncHandler(config: SyncConfig) {
           ? new HttpError(403, "Das Deck gehört jemand anderem.")
           : new HttpError(409, "Zu viele Decks.");
       return send(res, 200, result.deck);
+    }
+
+    if (area === "collections" && !id && method === "GET") {
+      const since = Number(url.searchParams.get("since") ?? 0);
+      return send(res, 200, config.store.collections(user(req), Number.isSafeInteger(since) ? since : 0));
+    }
+
+    if (area === "collections" && id && !extra && method === "PUT") {
+      const u = user(req);
+      const body = await readBody(req, MAX_COLLECTION);
+      const problem = collectionProblem(body);
+      if (problem) throw new HttpError(400, problem);
+      const upload = body as Collection;
+      if (upload.id !== decodeURIComponent(id)) throw new HttpError(400, "Id passt nicht.");
+      const result = config.store.putCollection(u, upload);
+      if (!result.ok)
+        throw result.reason === "owner"
+          ? new HttpError(403, "Die Collection gehört jemand anderem.")
+          : new HttpError(409, "Zu viele Collections oder Karten.");
+      return send(res, 200, result.collection);
+    }
+
+    if (area === "watches" && !id && method === "PUT") {
+      const u = user(req);
+      const body = await readBody(req, MAX_COLLECTION);
+      const problem = watchesProblem(body);
+      if (problem) throw new HttpError(400, problem);
+      return send(res, 200, config.store.putWatches(u, body as StampedMap));
     }
 
     throw new HttpError(404, "Unbekannt.");

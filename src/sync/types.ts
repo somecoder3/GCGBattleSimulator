@@ -1,5 +1,6 @@
 // Shared between the sync server (src/sync/server.ts) and the app (src/app/lib/sync.ts).
 
+import type { Collection, StampedMap } from "../data/collections";
 import type { DeckList } from "../engine/types";
 
 export interface SyncUser {
@@ -27,6 +28,24 @@ export interface SyncDeck {
 
 /** What a client sends: owner and owner name come from the session. */
 export type DeckUpload = Omit<SyncDeck, "owner" | "ownerName">;
+
+/** A collection on the sync server; private ones are only sent to their owner. */
+export interface SyncCollection extends Collection {
+  owner: string;
+  ownerName: string;
+}
+
+/** Answer of GET /api/collections?since=<rev>. */
+export interface CollectionsAnswer {
+  /** Pass as `since` next time to get only what changed. */
+  rev: number;
+  /** Everything (not only changes): what is missing here does not exist (any more). */
+  full: boolean;
+  /** Own ones in full; others' that were deleted or became private come as empty deleted markers. */
+  collections: SyncCollection[];
+  /** The own watch list. */
+  watches: StampedMap;
+}
 
 export const LIMITS = {
   /** Cards in the main deck / resource deck (generous: the editor allows unfinished decks). */

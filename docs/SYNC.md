@@ -26,19 +26,30 @@ Eigene Decks auf allen Geräten, Decks der anderen ansehen, damit spielen und ko
   Lokale Decks ohne Besitzer lädt hoch, wer sich auf dem Gerät anmeldet. Meldet sich danach ein anderes Konto
   an, verschwinden die Decks des ersten Kontos lokal (sie bleiben auf dem Server und erscheinen als fremde).
 - **Varianten:** `deck.arts` (Druck-Id → Anzahl, optional) wird geprüft und mitgespeichert. Ein Server von vor dem 29. Nov. 2026 lässt es weg; die App behält es dann lokal, andere Geräte sehen die Standardkarten.
+- **Collections (29. Nov. 2026):** Jeder Wert (Anzahl je Druck, Name, Farbe, Privat, Variantenfilter) trägt die
+  Zeit seiner letzten Änderung, zwei Stände werden **Wert für Wert** zusammengeführt (`merge` in
+  `src/data/collections.ts`, gleiche Funktion auf Server und Gerät). So bleiben Karten erhalten, die auf zwei
+  Geräten eingetragen wurden. Hochgeladen wird nur, was dem zuletzt bekannten Serverstand (`bases`) fehlt, geladen
+  nur, was sich seit der letzten Revision geändert hat (`?since=`). Private Collections gibt der Server nur dem
+  Besitzer; wird eine privat oder gelöscht, bekommen die anderen einen leeren Löschmarker. Die Beobachtungsliste
+  (`watches`) gehört zum Konto. Gegen einen Server von vor den Collections (404) bleiben sie auf dem Gerät.
+  Höchstens 100 Collections je Konto, 999 je Druck, 1 MB je Anfrage.
 - **Grenzen:** 500 Decks je Konto, 120 Karten je Liste, Kartennummern-Muster, 64 KB je Anfrage,
   20 Anmeldeversuche je Minute und Adresse. CORS nur für `somecoder3.github.io` und lokale Server.
 
 ## Schnittstelle (`src/sync/api.ts`)
 
-| Methode | Pfad               |                                                                                   |
-| ------- | ------------------ | --------------------------------------------------------------------------------- |
-| POST    | `/api/auth/google` | `{credential}` → `{token, user}`                                                  |
-| POST    | `/api/auth/logout` | beendet die Sitzung                                                               |
-| GET     | `/api/me`          | angemeldetes Konto                                                                |
-| GET     | `/api/decks`       | alle Decks aller Konten (mit Löschmarkern)                                        |
-| PUT     | `/api/decks/:id`   | eigenes Deck speichern oder löschen (`deleted: true`); Antwort: Stand des Servers |
-| GET     | `/api/health`      |                                                                                   |
+| Methode | Pfad                      |                                                                                   |
+| ------- | ------------------------- | --------------------------------------------------------------------------------- |
+| POST    | `/api/auth/google`        | `{credential}` → `{token, user}`                                                  |
+| POST    | `/api/auth/logout`        | beendet die Sitzung                                                               |
+| GET     | `/api/me`                 | angemeldetes Konto                                                                |
+| GET     | `/api/decks`              | alle Decks aller Konten (mit Löschmarkern)                                        |
+| PUT     | `/api/decks/:id`          | eigenes Deck speichern oder löschen (`deleted: true`); Antwort: Stand des Servers |
+| GET     | `/api/collections?since=` | geänderte Collections (eigene und öffentliche), Revision, Beobachtungsliste       |
+| PUT     | `/api/collections/:id`    | eigene Collection zusammenführen; Antwort: Stand des Servers                      |
+| PUT     | `/api/watches`            | Beobachtungsliste zusammenführen                                                  |
+| GET     | `/api/health`             |                                                                                   |
 
 ## Server
 

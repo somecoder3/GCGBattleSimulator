@@ -60,6 +60,7 @@
   } from "../../lib/cardfilter";
   import { satisfiesLink } from "../../../engine/cardlib";
   import VariantsDialog from "./VariantsDialog.svelte";
+  import WatchBadges from "../collections/WatchBadges.svelte";
   import DeckStats from "./DeckStats.svelte";
 
   // Own decks: import, build, check, save (IndexedDB, synced with the cloud when signed in), export, and
@@ -769,6 +770,7 @@
                           <small>{c.no}{c.card.art ? ` · ${rarity(c.card)}` : ""}</small></span
                         >
                       </button>
+                      <WatchBadges card={c.card} variants="none" inline />
                     </li>
                   {/each}
                 </ul>
@@ -798,6 +800,7 @@
                 <div class="result" class:in={n > 0}>
                   <button class="img" onclick={() => (detail = c)} title={c.name}>
                     <CardImage card={c} src={cardImageUrl(c, "small")} />
+                    <WatchBadges card={c} variants={filter.variants ?? "none"} />
                   </button>
                   <div class="step" role="group" aria-label="{c.name}: Anzahl im Deck">
                     <button onclick={() => change(id, -1)} disabled={std === 0} aria-label="Eine weniger"

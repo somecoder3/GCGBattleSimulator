@@ -1,18 +1,25 @@
 <script lang="ts">
-  import { printOf } from "../../data/arts";
+  import { printOf, type VariantMode } from "../../data/arts";
   import { cardImageUrl } from "../../data/cards";
   import type { CardDef } from "../../data/types";
   import CardImage from "./CardImage.svelte";
+  import WatchBadges from "./collections/WatchBadges.svelte";
 
-  let { card, onselect }: { card: CardDef; onselect: () => void } = $props();
+  let {
+    card,
+    onselect,
+    variants = "none",
+  }: { card: CardDef; onselect: () => void; variants?: VariantMode } = $props();
 </script>
 
 <button class="tile" onclick={onselect} aria-label={`${printOf(card)} ${card.name}`}>
   <CardImage {card} src={cardImageUrl(card, "small")} />
+  <WatchBadges {card} {variants} />
 </button>
 
 <style>
   .tile {
+    position: relative;
     display: block;
     width: 100%;
     padding: 0;

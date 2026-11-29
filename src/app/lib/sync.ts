@@ -9,6 +9,7 @@
 import { GOOGLE_CLIENT_ID, SYNC_ORIGIN } from "../../sync/config";
 import type { DeckUpload, SyncDeck, SyncUser } from "../../sync/types";
 import { db, type UserDeck } from "./db";
+import { collections } from "./collections.svelte";
 import { setSharedDecks, setUserDecks } from "./decks";
 
 const ACCOUNT_KEY = "gcg-battle-simulator.sync";
@@ -172,6 +173,7 @@ export async function signOut(): Promise<void> {
   write(DELETED_KEY, undefined);
   window.google?.accounts.id.disableAutoSelect();
   setSharedDecks([]);
+  await collections.signedOut();
   update({ user: null, shared: [], lastSync: null, error: null });
   if (token)
     await fetch(`${origin()}/api/auth/logout`, {
@@ -291,6 +293,12 @@ async function syncOnce(): Promise<void> {
       .sort((a, b) => a.ownerName.localeCompare(b.ownerName) || a.name.localeCompare(b.name));
     setUserDecks(await db.decks.all());
     setSharedDecks(shared);
+    try {
+      await collections.sync(me, api);
+    } catch (e) {
+      // A server from before the collections doesn't know them: they stay on this device.
+      if (!(e instanceof SyncError && e.status === 404)) throw e;
+    }
     update({ busy: false, lastSync: new Date(), error: null, shared });
   } catch (e) {
     if (e instanceof SyncError && e.status === 401) {
@@ -308,7 +316,20 @@ export function startSync(): void {
   if (!syncAvailable) return;
   void sync();
   addEventListener("online", () => void sync());
+  // Counting cards makes many small changes: send them together, at the latest when the app is left.
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    clearTimeout(pending);
+    pending = undefined;
+    void sync();
+  };
+  collections.onchange = () => {
+    clearTimeout(pending);
+    pending = setTimeout(flush, 1500);
+  };
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") void sync();
+    // Another tab may have changed the stored collections.
+    if (document.visibilityState === "visible") void collections.load().then(flush);
+    else if (pending) flush();
   });
 }
