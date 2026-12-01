@@ -199,6 +199,22 @@ Liste bekommt den Fokus (keine Tastatur), am Desktop die Suche.
   und steht nach dem Schließen exakt wie vorher. Kartendetail am Handy oben ausgerichtet, scrollt in sich,
   Schließen-Knopf fest oben rechts.
 
+## Direktlinks zu Decks (`decklink.ts`, Nutzerwunsch 1. Dez.)
+
+„Teilen“ im Deck-Reiter: am Handy der Teilen-Dialog, sonst Link in die Zwischenablage. Der Link führt immer zur
+veröffentlichten App: `…/#deck?id=u-abc&n=Name&c=4GD05-066.1GD06-002-ALT1`.
+
+- Die Liste (mit Varianten) steht im Link, er geht also ohne Anmeldung; alles hinter `#`, kein Server sieht es.
+- `id` nur bei eigenen Decks ohne ungespeicherte Änderungen, Decks anderer Nutzer, Starter- und Testdecks (Meta-Ids
+  wechseln). Hat die App das Deck, öffnet sie es selbst (aktueller Stand, Hinweis bei Abweichung), auch wenn es erst
+  mit dem Abgleich kommt (`upgradeLink`); sonst schreibgeschützt „per Link geteilt“ mit Kopieren und Spielen
+  (`pickDeck`, Id `link:…`).
+- Der Link bleibt in der Adresse, solange sein Deck offen ist (Neuladen geht), danach `#decks`. Bei ungespeicherten
+  Änderungen wird vorher gefragt. Links sind fremde Daten: `parseDeckHash` prüft Format und Grenzen.
+- Manifest `launch_handler: navigate-existing`: die installierte App nimmt den Link im offenen Fenster. Ob ein Link
+  in der App oder im Browser aufgeht, entscheidet das System (iPhone: immer im Browser). Keine Deck-Vorschau im
+  Messenger, weil alles hinter `#` steht.
+
 ## Collections (Karten-Reiter, Nutzerwunsch 29. Nov.)
 
 Umschalter „Alle Karten | Collections“ in `CardBrowser.svelte` (nicht im Labor). Dateien in

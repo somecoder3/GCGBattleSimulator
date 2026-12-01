@@ -42,6 +42,7 @@
     type DeckChoice,
   } from "../../lib/decks";
   import { groupDecks } from "../../lib/deckgroups";
+  import { deckUrl, isDeckLink, listText, parseDeckHash, type DeckLink } from "../../lib/decklink";
   import { modal } from "../../lib/modal";
   import DeckPicker from "../DeckPicker.svelte";
   import { deckDeleted, onSync, sync, syncAvailable } from "../../lib/sync";
@@ -96,6 +97,12 @@
   let importing = $state(false);
   /** A question before leaving unsaved changes or deleting. */
   let confirming = $state<"leave" | "delete" | null>(null);
+  /** A direct link waits for the answer about unsaved changes. */
+  let pendingLink = false;
+  /** A damaged direct link was opened. */
+  let linkError = $state(false);
+  /** The direct link whose own copy of the list is shown; the deck itself may still arrive with the sync. */
+  let linkShown: DeckLink | null = null;
   /** Decks of the other signed-in users (cloud sync). */
   let shared = $state.raw<SyncDeck[]>([]);
   /** Cards shown in the variants dialog (fixed when it opens, so no row disappears while changing). */
@@ -144,17 +151,123 @@
   let archetype = $state.raw<(MetaDeck & { group: "meta" })["archetype"]>();
 
   onMount(() => {
-    void load();
+    void load().then(openLink);
+    addEventListener("hashchange", onHash);
     // After each cloud sync: own decks may have come from another device.
     let seen: Date | null = null;
-    return onSync((s) => {
+    const unsubscribe = onSync((s) => {
       shared = s.shared;
+      upgradeLink();
       if (s.lastSync !== seen) {
         seen = s.lastSync;
-        if (seen) void load();
+        if (seen) void load().then(upgradeLink);
       }
     });
+    return () => {
+      unsubscribe();
+      removeEventListener("hashchange", onHash);
+    };
   });
+
+  // --- Direct links (decklink.ts): the address keeps the link as long as its deck is shown (reload works).
+
+  function onHash() {
+    if (!isDeckLink(location.hash)) return;
+    if (dirty && editing && !editing.readonly) {
+      pendingLink = true;
+      confirming = "leave";
+    } else openLink();
+  }
+  function clearLink() {
+    pendingLink = false;
+    linkShown = null;
+    if (isDeckLink(location.hash)) history.replaceState(null, "", "#decks");
+  }
+
+  const isFixed = (d: DeckChoice) => d.group === "starter" || d.group === "test";
+
+  /** Opens the deck the link means, if this app has it: own, another user's, starter or test deck. */
+  function openTarget(link: DeckLink): boolean {
+    if (!link.id) return false;
+    const own = decks.find((d) => d.id === link.id);
+    const theirs = shared.find((d) => d.id === link.id);
+    const fixed = others.find((d) => d.id === link.id && isFixed(d));
+    const hash = location.hash;
+    if (own) edit(own);
+    else if (theirs) viewShared(theirs);
+    else if (fixed) open(fixed);
+    else return false;
+    history.replaceState(null, "", hash);
+    if (editing && listText(editing) !== listText(link))
+      message = "Das Deck wurde seit dem Teilen des Links geändert. Du siehst den aktuellen Stand.";
+    return true;
+  }
+
+  function openLink() {
+    const hash = location.hash;
+    if (!isDeckLink(hash)) return;
+    const link = parseDeckHash(hash);
+    if (!link) {
+      back(true);
+      linkError = true;
+      return;
+    }
+    if (openTarget(link)) return;
+    opened();
+    const usable = (no: string) => MAIN_TYPES.has(pool.get(no)?.type ?? "");
+    const unknown = Object.keys(link.counts).filter((no) => !usable(no));
+    const counts = Object.fromEntries(Object.entries(link.counts).filter(([no]) => usable(no)));
+    editing = {
+      id: link.id ?? "",
+      name: link.name,
+      counts,
+      arts: artsOf(toList({ counts, arts: link.arts })),
+      readonly: true,
+      source: "per Link geteilt",
+    };
+    dirty = false;
+    if (unknown.length) message = `Diese Karten kennt die App nicht: ${unknown.join(", ")}`;
+    history.replaceState(null, "", hash);
+    linkShown = link;
+  }
+
+  /** Own and other users' decks may come after the link was opened (sync in the background). */
+  function upgradeLink() {
+    if (linkShown) openTarget(linkShown);
+  }
+
+  /** The id to put in a link: only of a deck others can have under it, and only if it is what is shown. */
+  function linkId(): string | undefined {
+    if (!editing) return undefined;
+    if (!editing.readonly) return dirty ? undefined : editing.id;
+    if (linkShown || editing.choiceId === sharedId(editing.id)) return editing.id;
+    return others.some((d) => d.id === editing?.choiceId && isFixed(d)) ? editing.id : undefined;
+  }
+
+  /** The deck on screen as a link: the share dialog on phones, otherwise into the clipboard. */
+  async function share() {
+    if (!editing) return;
+    const entry = archetype && copyList !== "consensus" ? archetype.entries[Number(copyList)] : undefined;
+    const name = entry
+      ? `${editing.name} – Platz ${entry.placing} ${entry.tournament.name}`
+      : editing.name.trim() || "Ohne Namen";
+    const id = linkId();
+    const url = deckUrl({ name, counts: editing.counts, arts: editing.arts, ...(id ? { id } : {}) });
+    if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) {
+      try {
+        await navigator.share({ title: name, url });
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      message = "Link zum Deck kopiert.";
+    } catch {
+      message = `Link zum Deck: ${url}`;
+    }
+  }
 
   async function load() {
     try {
@@ -179,6 +292,8 @@
   });
 
   function opened() {
+    clearLink();
+    linkError = false;
     picking = false;
     importing = false;
     view = "list";
@@ -249,12 +364,22 @@
     editing.counts = entry ? { ...entry.cards } : countsOf(archetype.consensus.main);
   }
 
+  /** After the question about unsaved changes: to the link that was opened or to the start page. */
+  function leave() {
+    if (pendingLink && isDeckLink(location.hash)) {
+      dirty = false;
+      openLink();
+    } else back(true);
+  }
+
   /** Back to the start page (asks first about unsaved changes). */
   function back(force = false) {
     if (!force && dirty && editing && !editing.readonly) {
       confirming = "leave";
       return;
     }
+    clearLink();
+    linkError = false;
     editing = null;
     dirty = false;
     archetype = undefined;
@@ -397,6 +522,7 @@
     const deck = decks.find((d) => d.id === editing?.id);
     await db.decks.delete(editing.id).catch(() => undefined);
     if (deck) deckDeleted(deck);
+    clearLink();
     editing = null;
     dirty = false;
     await load();
@@ -458,6 +584,19 @@
         colors: deckColors(lib, deck.main),
         deck,
         group: "meta",
+        supported: deck.main.every((no) => lib.has(no) && lib.get(no).script.status !== "partial"),
+      });
+    }
+    // A deck that only exists in a link: among the deck choices until the page is reloaded.
+    if (linkShown) {
+      const deck = toList(editing);
+      id = `link:${editing.name}:${listText(editing)}`;
+      pickDeck({
+        id,
+        name: editing.name,
+        colors: deckColors(lib, deck.main),
+        deck,
+        group: "shared",
         supported: deck.main.every((no) => lib.has(no) && lib.get(no).script.status !== "partial"),
       });
     }
@@ -583,6 +722,11 @@
   {#if !editing && !importing}
     <div class="start">
       <h1>Decks</h1>
+      {#if linkError}
+        <p class="hint warn-text" role="status">
+          Der Link zu diesem Deck ist unvollständig oder beschädigt. Bitte den ganzen Link noch einmal öffnen.
+        </p>
+      {/if}
       <p class="lead">
         Eigene Decks bauen, ansehen und exportieren; gespeichert im Browser{syncAvailable
           ? " und nach der Anmeldung (oben rechts) auf allen Geräten"
@@ -668,6 +812,12 @@
               >{dirty ? "Speichern" : "Gespeichert"}</button
             >
           {/if}
+          <button
+            class="btn"
+            onclick={share}
+            disabled={!total}
+            title="Link, der dieses Deck in der App öffnet">Teilen</button
+          >
           <button class="btn" onclick={() => useIn("play")} disabled={problems.length > 0}
             >Gegen die KI spielen</button
           >
@@ -857,6 +1007,7 @@
     use:modal
     {@attach (node: HTMLDialogElement) => node.showModal()}
     onclose={() => (confirming = null)}
+    oncancel={() => pendingLink && clearLink()}
     aria-labelledby="confirm-title"
   >
     {#if confirming === "leave"}
@@ -868,17 +1019,23 @@
           onclick={async () => {
             confirming = null;
             await save();
-            if (!dirty) back(true);
+            if (!dirty) leave();
           }}>Speichern</button
         >
         <button
           class="btn danger"
           onclick={() => {
             confirming = null;
-            back(true);
+            leave();
           }}>Verwerfen</button
         >
-        <button class="btn" onclick={() => (confirming = null)}>Abbrechen</button>
+        <button
+          class="btn"
+          onclick={() => {
+            confirming = null;
+            if (pendingLink) clearLink();
+          }}>Abbrechen</button
+        >
       </div>
     {:else}
       <h2 id="confirm-title">Deck löschen?</h2>

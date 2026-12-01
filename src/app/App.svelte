@@ -9,6 +9,7 @@
   import { loadCardPool } from "./lib/cardpool";
   import { db, type SavedRun } from "./lib/db";
   import { BUNDLED_SNAPSHOT, setLabDecks, setSnapshot, setUserDecks } from "./lib/decks";
+  import { isDeckLink } from "./lib/decklink";
   import { fetchLabDecks, lab, labConnect } from "./lib/lab";
   import { collections } from "./lib/collections.svelte";
   import { startSync, syncAvailable } from "./lib/sync";
@@ -27,6 +28,8 @@
   type Tab = (typeof ALL_TABS)[number][0];
   const TABS = ALL_TABS.filter(([key]) => __LAB__ || key !== "sim");
   const tabFromHash = (): Tab => {
+    // A direct link to a deck: the Decks tab opens it.
+    if (isDeckLink(location.hash)) return "decks";
     const key = location.hash.slice(1);
     return TABS.some(([k]) => k === key) ? (key as Tab) : "play";
   };

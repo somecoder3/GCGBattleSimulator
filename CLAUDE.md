@@ -488,6 +488,11 @@ ab -- --decks ST12,ST12X,ST01,ST02,ST03,ST04` (Testliste ST12X = ST12 mit 4× Th
   Abgleich Wert für Wert statt „letzte Änderung gewinnt“ (`src/data/collections.ts`, `collections.svelte.ts`). Nicht im
   Labor. Beschreibung `docs/UI.md` „Collections“ und `docs/SYNC.md`, Tests `tests/sync/collections.test.ts`. Geprüft
   1280×800 und 375×812 gegen einen lokalen Sync-Server mit Testkonten. Sync-Server am 29. Nov. aktualisiert.
+- **Direktlinks zu Decks (1. Dez., Nutzerwunsch):** „Teilen“ im Deck-Reiter, Link `#deck?id=…&n=…&c=4GD05-066.…`
+  enthält die ganze Liste (geht ohne Anmeldung), mit Id öffnet die App das Deck selbst im aktuellen Stand, wenn sie es
+  hat. Logik `src/app/lib/decklink.ts`, Öffnen in `DecksScreen.svelte`, Test `tests/app/decklink.test.ts`, Beschreibung
+  `docs/UI.md`. Geprüft im Dev-Server (Desktop, 375×812); Öffnen in der installierten App und Teilen-Dialog auf
+  echten Geräten noch nicht.
 - **`dev.bat` (20. Nov., Nutzerwunsch):** Doppelklick startet `npm run dev -- --open`, vorher `npm ci` bzw.
   Submodul, falls sie fehlen. `.gitattributes`: `*.bat` mit CRLF (sonst LF für alles).
 - Nächster Schritt: Rest von **M9**: Feinschliff, Vorbereitung GitHub Pages (Bilderlösung). Offen aus M7: Such-KI deutlich stärker machen (bessere Fortsetzung,
